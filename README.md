@@ -1,269 +1,201 @@
-<p align="left"><sub><b>EN</b> · <a href="README.pt-BR.md">PT</a></sub></p>
-
-<p align="right"><a href="https://raelales.com/apoiar" title="Support Rael Ales and his projects"><img src=".github/assets/support-en.svg" alt="Support me — help keep the FineKo plugins free and up to date"></a></p>
+<p align="right"><a href="https://raelales.com/apoiar" title="Support Rael Ales and his projects"><img src=".github/assets/support-en.svg" alt="Support me"></a></p>
 
 # FineKo
 
-A collection of [KOReader](https://koreader.rocks/) plugins that improves how
-you organize, describe, and discover your books.
+FineKo is a set of three add-ons for the KOReader e-reader. They fetch book information and cover images from free online sources, show a random quote from your books when you open the app or wake the device, and draw each book's title and reading progress over its cover in the shelf.
 
-The repository bundles three independent plugins, all written in Lua and
-installed as `.koplugin` folders:
+## Commands
 
-| Plugin | Folder | What it does |
-| --- | --- | --- |
-| Update metadata | `atualizarmetadados.koplugin` | Fetches metadata and cover by ISBN from several free sources and writes them to the book. |
-| Random highlight | `destaquealeatorio.koplugin` | Shows a random quote from your books when KOReader starts or resumes from suspend. |
-| Mosaic shelf | `estantemosaico.koplugin` | Draws the title and a reading-progress badge on each cover in the mosaic shelf. |
+- Syntax-check all Lua files (same check as release CI): `find . -name '*.lua' -not -path './.git/*' -print0 | while IFS= read -r -d '' f; do luajit -e "assert(loadfile('$f'))" || exit 1; done`
+- Syntax-check a single file: `luajit -e "assert(loadfile('atualizarmetadados.koplugin/main.lua'))"`
+- Regenerate translation catalogs (`.po`/`.mo` for every plugin and language): `python3 i18n/build.py` — requires `msgfmt` (gettext) in PATH.
+- Release: push a `v*` tag; `.github/workflows/release.yml` validates all Lua files with luajit, zips the repo, and publishes a GitHub Release.
+- There is no automated test suite and no single-test command; CI only validates Lua syntax.
 
+## Architecture
 
-## 1. Update metadata (`atualizarmetadados.koplugin`)
+FineKo is three independent KOReader plugins, one per root-level `*.koplugin` directory. There is no shared runtime module between them and no compilation step: each plugin directory contains its own `main.lua`, `_meta.lua`, a copy of `fineko_i18n.lua`, and `l10n/<locale>/fineko.po` + `fineko.mo`.
 
-Fetches a book's metadata by ISBN from several free sources, merges the results
-field by field, and lets you edit everything before saving — including picking
-the highest-quality cover.
+- `atualizarmetadados.koplugin/main.lua` (`AtualizarMetadados`, a `WidgetContainer`): adds a "Atualizar metadados" entry to the FileManager file dialogs by invoking `addFileDialogButtons` on `FileManager`, history, collections, searcher and book info views, and patches `FileManagerBookInfo.extendProps` to show local ISBN/metadata. Sources are queried per ISBN by `searchGoogleBooks*` (v1, GData, ViewAPI), `searchOpenLibrary`, `searchInventaire`, `searchAmazon` (per-language domains) and `searchBingImages`/`extraCovers` for extra covers. `fetchMetadata`/`_fetchStep` run the sources as a progressive state machine; `mergeResults` normalizes and merges fields with scoring (field-level picker dialogs, `pickBestCover`, `showResultWindow`), and `applyMetadata`/`applyBestCover`/`renameToStandard` write results to the book via `DocSettings` and `FileManager`.
+- `destaquealeatorio.koplugin/main.lua` (`RandomHighlight`): scans highlight sidecar metadata files across configured roots (`scanRoots`, incremental `scanTick`/`scanStep`, cached index in `indexCachePath`), picks an item with `pickFromIndex`/`pickFromHistory`/`pickRandomItem`, and shows it in a tappable `QuoteWidget` or `ButtonDialog`. Triggered on plugin `init` (startup) and `onResume` (wake from suspend), plus a manual menu action; behavior toggles live in `G_reader_settings` (`destaquealeatorio_on_startup`, `destaquealeatorio_on_resume`).
+- `estantemosaico.koplugin/main.lua` + `em_overlay.lua` (`EstanteMosaico` / `Overlay`): works as a layer over the native Cover browser plugin in mosaic mode. `Overlay.apply()` is idempotent and monkeypatches `MosaicMenu._updateItemsBuildUI` (and `FileChooser._updateItemsBuildUI` when already in mosaic mode) to replace `paintTo` with `Overlay.paintItem`, which draws the title band and progress/completed badge from `paintBand`/`paintBadge`. Menu options `estantemosaico_band` and `estantemosaico_badge` are read at paint time, so toggling only repaints (`refresh`); `Overlay.restore()` undoes the patch when the shelf instance is closed.
 
-![Metadata search window in KOReader](atualizarmetadados.koplugin.png)
+### Localization
 
-### How to use
+`i18n/translations.py` is the single source of truth: `MSGIDS` (Portuguese source strings used as msgids in `_(...)`), `TR` (translations for 21 languages) and `DOMAIN_KEYS`. `i18n/build.py` validates that every key has a domain and a translation in every language, verifies the three `fineko_i18n.lua` copies are byte-identical, writes the full catalog `fineko.mo` for each plugin and language, and requires the `Plural-Forms` header that KOReader's gettext loader expects.
 
-1. On the shelf (or in History, Collections, or File search), long-press the
-   book and choose **Buscar metadados** (Fetch metadata).
-2. Type the book's **ISBN-10 or ISBN-13** and tap **Buscar** (Search).
-   - If you leave the field empty, the plugin opens the same window with the
-     document's current metadata, so you can just view/edit it without going
-     online.
-3. Wait for the search. A window opens with one row per field:
-   - **Title**, **Author(s)**, **Series**, **Series number**, **Language**,
-     **Keywords**, **Description**.
-   - **ISBN** (reference only, not editable).
-   - **Cover** (number of covers found).
-4. Tap a field to:
-   - choose among the alternatives found (the label shows how many), or
-   - edit it manually when there is only one option.
-   - For **Keywords**, the picker always opens and mixes the sources' results
-     with predefined categories.
-5. Tap **Cover** to open the cover picker:
-   - it lists every valid image with its source and dimensions;
-   - **tap** opens the image for review;
-   - **long-press** sets which cover will be applied.
-   - The automatically chosen cover (with no input) is the highest-scoring one,
-     combining resolution, aspect ratio, and source priority.
-6. Tap the confirmation icon (✓) on the title bar to **apply to the book**. The
-   plugin writes the metadata to the book's sidecar, applies the cover, and
-   finally renames the file to the **"Author - Title.ext"** pattern.
+Every plugin's `main.lua` and `_meta.lua` call `require("fineko_i18n").load(plugin_dir, "fineko")` at load time; `fineko_i18n.lua` normalizes the language from `G_reader_settings` (`language`) or `GetText.current_lang`, loads the matching `.mo`, falls back to `en`, and merges the catalog into the global gettext domain. Because the catalog is duplicated in each plugin and the module name is the same, load order does not matter.
 
-### Under the hood
+## Diagram
 
-- Queries free sources and merges the results by priority:
-  - **Google Books** (GData feed, API v1, and ViewAPI, in a cascade);
-  - **Open Library** (general and ISBN search);
-  - **Inventaire / Wikidata**;
-  - **Amazon** (14 domains, ordered to favor the book's language);
-  - extra image-search covers when needed.
-- Collects cover candidates, removes duplicates (same dimensions and file
-  size), and discards broken or too-small images (minimum 100×100).
-- Writes the fields as `custom_props` and the cover via `flushCustomCover`,
-  making KOReader refresh the shelf immediately.
-- Renames using `FileManager` itself, which moves the `.sdr` sidecar along,
-  updates history and collections, and avoids name collisions.
+```mermaid
+flowchart TD
 
-### Requirements
+subgraph group_metadata["Metadata Updates"]
+  node_metadata_plugin["Metadata plugin<br/>[main.lua]"]
+  node_metadata_sources{{"Metadata sources"}}
+  node_book_data[("Book data")]
+end
 
-- An internet connection for the search step (editing without an ISBN works
-  offline).
+subgraph group_highlights["Random Highlights"]
+  node_highlight_plugin["Highlight plugin<br/>[main.lua]"]
+  node_highlight_sidecars[("Highlight sidecars")]
+  node_ko_events["KOReader events"]
+end
 
+subgraph group_shelf["Mosaic Shelf"]
+  node_shelf_plugin["Mosaic plugin<br/>[main.lua]"]
+  node_cover_browser["Cover browser"]
+end
 
-## 2. Random highlight (`destaquealeatorio.koplugin`)
+node_reader(("KOReader reader"))
+node_translations[("Translation catalog<br/>[translations.py]")]
 
-Shows a random highlight (quote) from your books in a popup — when KOReader
-starts and/or when it resumes from suspend. It can also be triggered at any
-time from the menu.
+node_reader -->|"requests metadata"| node_metadata_plugin
+node_metadata_plugin -->|"queries sources"| node_metadata_sources
+node_metadata_plugin -->|"updates book"| node_book_data
+node_reader -->|"requests quote"| node_highlight_plugin
+node_ko_events -->|"triggers display"| node_highlight_plugin
+node_highlight_plugin -->|"scans highlights"| node_highlight_sidecars
+node_reader -->|"enables overlay"| node_shelf_plugin
+node_shelf_plugin -->|"layers on"| node_cover_browser
 
-![Random highlight popup in KOReader](destaquealeatorio.koplugin.png)
+click node_metadata_plugin "https://github.com/raelales/fineko/blob/main/atualizarmetadados.koplugin/main.lua"
+click node_highlight_plugin "https://github.com/raelales/fineko/blob/main/destaquealeatorio.koplugin/main.lua"
+click node_shelf_plugin "https://github.com/raelales/fineko/blob/main/estantemosaico.koplugin/main.lua"
+click node_translations "https://github.com/raelales/fineko/blob/main/i18n/translations.py"
 
-### How to use
-
-- The popup appears automatically according to the enabled options (see below).
-- Go to **Menu → Tools → Destaque aleatório** (Random highlight) to:
-  - **Show when KOReader starts** (on by default);
-  - **Show when resuming from suspend** (on by default);
-  - **Show one now** — draws and shows a quote immediately.
-- Short quotes appear in a popup that closes on tap.
-- Long quotes (over ~180 characters) are shortened, with a **more** button to
-  open the full text. The popup shows the quote and, in italics, the
-  attribution **"Title - Author"**.
-
-### Under the hood
-
-- To avoid freezing or using too much memory, it keeps a small **index** of the
-  `metadata.*.lua` sidecars: for each book it stores only the modification time
-  and the number of highlights.
-- The scan runs in the background, in slices, and is saved to disk. On later
-  sessions, only changed files are re-read.
-- The draw is weighted by each book's highlight count — equivalent to drawing
-  uniformly across all highlights — and only then opens that specific sidecar.
-- Reads highlights in both the new format (`annotations`) and the old one
-  (`bookmarks` with `highlighted`, and the pre-2014 `highlight` table), with
-  the same coverage as KOReader.
-
-### Known limitations
-
-- KOReader's legacy `history/` folder is not scanned (only the current sidecar
-  locations: next to the book, central folder, and hash folder).
-
-
-## 3. Mosaic shelf (`estantemosaico.koplugin`)
-
-Adds a visual layer over the mosaic shelf: a **translucent central band with
-the book's title** and a **subtle badge with the reading state** (percentage
-read, or ✓ when finished) on each cover.
-
-![Mosaic shelf cover with title band and progress badge](estantemosaico.koplugin.png)
-
-### How to use
-
-1. Enable the native **Cover browser** plugin and set the shelf to **mosaic
-   mode**. Mosaic shelf works as a layer on top of it.
-2. Go to **Menu → Tools → Estante mosaico** (Mosaic shelf) to toggle:
-   - **Central band with the title** (on by default);
-   - **Progress/finished badge** (on by default).
-
-### Under the hood
-
-- Instead of replacing the native mosaic, it wraps how the items are built and
-  swaps each cover's painting for its own version, which draws only the
-  plugin's overlays.
-- The title comes from `BookInfoManager` metadata; if metadata has not been
-  extracted yet, it falls back to the file name without extension.
-- The band is drawn only over covers with real artwork (not generated
-  text-only covers), to avoid repeating the title.
-- The badge shows the percentage read; from ~99.9% it shows a finished icon.
-
-### Requirements
-
-- The native **Cover browser** plugin must be enabled and in **mosaic mode**.
-  Without it, the plugin draws nothing and logs a warning.
-
-
-## Installation
-
-Plugins are folders ending in `.koplugin`. To install, just copy them into the
-`plugins` folder of your KOReader installation — the same folder that already
-contains native plugins such as `coverbrowser.koplugin`.
-
-### Option A — Download the release package (easiest)
-
-1. Go to the repository's **Releases** page:
-   <https://github.com/raelales/FineKo/releases>
-2. Download the `.zip` file from the latest version (generated on every `v*`
-   tag).
-3. Unzip the contents. You will see the three `.koplugin` folders.
-4. Copy the folders you want into KOReader's `plugins` folder.
-5. Restart KOReader (close and open it again).
-
-### Option B — Copy from the repository
-
-1. Download or clone this repository:
-   ```bash
-   git clone https://github.com/raelales/FineKo.git
-   ```
-2. Copy each desired `.koplugin` folder into KOReader's `plugins` folder.
-3. Restart KOReader.
-
-### Where the `plugins` folder is
-
-It lives inside the KOReader installation folder. The path varies by device;
-locate the KOReader folder and look for the `plugins` subfolder (the one that
-contains `coverbrowser.koplugin`). Some common examples:
-
-- **Kobo:** `.adds/koreader/plugins/`
-- **Kindle:** `koreader/plugins/`
-- **Android:** `koreader/plugins/` on internal storage or the SD card.
-- **Desktop (Linux/Windows/macOS):** `plugins/` next to the KOReader
-  executable.
-
-> Tip: to install only some plugins, copy only the matching folders. They work
-> independently.
-
-### Update
-
-Replace the old `.koplugin` folders with the new ones and restart KOReader. Your
-settings are stored in KOReader's settings (`G_reader_settings`) and are not
-lost.
-
-### Uninstall
-
-Just delete the corresponding `.koplugin` folder and restart KOReader.
-
-
-## Languages and translations
-
-The three plugins are translated into the 21 languages covered by the
-Atkinson Hyperlegible Next font: Portuguese, English, Spanish, German, French,
-Indonesian, Italian, Malay, Dutch, Norwegian, Swedish, Swahili, Afrikaans,
-Albanian, Catalan, Danish, Filipino, Finnish, Galician, Icelandic, and
-Luxembourgish. The interface follows the language selected in KOReader.
-
-The message catalog lives in `i18n/translations.py`. The msgid is the
-Portuguese text as it appears in the Lua code, so for `pt` the translation is
-the msgid itself. To change or add a translation:
-
-1. Edit `i18n/translations.py`.
-2. Regenerate the catalogs:
-   ```bash
-   python3 i18n/build.py
-   ```
-   This requires the `msgfmt` utility (gettext package) in the PATH.
-3. The script writes `<plugin>/l10n/<lang>/fineko.po` and `fineko.mo` for the
-   three plugins and checks that the three copies of `fineko_i18n.lua` stay
-   identical.
-
-
-## Repository structure
-
-```
-FineKo/
-├── atualizarmetadados.koplugin/
-│   ├── _meta.lua          # plugin name and description
-│   ├── main.lua           # search, merge, and save logic
-│   ├── fineko_i18n.lua    # loads the catalog for KOReader's active language
-│   └── l10n/<lang>/       # gettext catalogs (fineko.po and fineko.mo)
-├── destaquealeatorio.koplugin/
-│   ├── _meta.lua
-│   ├── main.lua           # index, draw, and quote popup
-│   ├── fineko_i18n.lua    # same file as in the other plugins
-│   └── l10n/<lang>/
-├── estantemosaico.koplugin/
-│   ├── _meta.lua
-│   ├── main.lua           # menu and lifecycle
-│   ├── em_overlay.lua     # drawing of the band and badge over the covers
-│   ├── fineko_i18n.lua    # same file as in the other plugins
-│   └── l10n/<lang>/
-├── i18n/
-│   ├── translations.py    # message catalog and the 21 translations
-│   └── build.py           # generates the .po and .mo files
-├── .github/assets/        # support button used in this README
-├── .github/workflows/release.yml  # packages and publishes the release on each tag
-├── README.md              # this file (English)
-└── README.pt-BR.md        # Portuguese
+classDef toneNeutral fill:#f8fafc,stroke:#334155,stroke-width:1.5px,color:#0f172a
+classDef toneBlue fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
+classDef toneAmber fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f
+classDef toneMint fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
+classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
+classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
+classDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
+class node_metadata_plugin,node_metadata_sources,node_book_data toneBlue
+class node_highlight_plugin,node_highlight_sidecars,node_ko_events,node_translations toneAmber
+class node_shelf_plugin,node_cover_browser toneMint
+class node_reader toneIndigo
 ```
 
-## Releases and packaging
+## Components
 
-The workflow in `.github/workflows/release.yml` runs when a tag starting with
-`v` is pushed. It first checks that every `.lua` file loads under luajit, then
-packages the entire repository (except `.git`, `.github`, and `.zip` files) into
-a single `FineKo-<tag>.zip` file and publishes it to **Releases** with
-automatically generated notes.
+### Metadata Updates
 
-To create a new version:
+- [Metadata plugin](https://github.com/raelales/fineko/blob/main/atualizarmetadados.koplugin/main.lua): `atualizarmetadados.koplugin/main.lua`
+- **Metadata sources**
+- **Book data**
 
-```bash
-git tag v1.0.0
-git push origin v1.0.0
+### Random Highlights
+
+- [Highlight plugin](https://github.com/raelales/fineko/blob/main/destaquealeatorio.koplugin/main.lua): `destaquealeatorio.koplugin/main.lua`
+- **Highlight sidecars**
+- **KOReader events**
+
+### Mosaic Shelf
+
+- [Mosaic plugin](https://github.com/raelales/fineko/blob/main/estantemosaico.koplugin/main.lua): `estantemosaico.koplugin/main.lua`
+- **Cover browser**
+
+### Other components
+
+- **KOReader reader**
+- [Translation catalog](https://github.com/raelales/fineko/blob/main/i18n/translations.py): `i18n/translations.py`
+
+## Connections
+
+- KOReader reader → Metadata plugin: requests metadata (evidence: `README.md`)
+- Metadata plugin → Metadata sources: queries sources (evidence: `README.md`)
+- Metadata plugin → Book data: updates book (evidence: `README.md`)
+- KOReader reader → Highlight plugin: requests quote (evidence: `README.md`)
+- KOReader events → Highlight plugin: triggers display (evidence: `README.md`)
+- Highlight plugin → Highlight sidecars: scans highlights (evidence: `README.md`)
+- KOReader reader → Mosaic plugin: enables overlay (evidence: `README.md`)
+- Mosaic plugin → Cover browser: layers on (evidence: `README.md`)
+
+## Diagram
+
+```mermaid
+flowchart TD
+
+subgraph group_metadata["Metadata Updates"]
+  node_metadata_plugin["Metadata plugin<br/>[main.lua]"]
+  node_metadata_sources{{"Metadata sources"}}
+  node_book_data[("Book data")]
+end
+
+subgraph group_highlights["Random Highlights"]
+  node_highlight_plugin["Highlight plugin<br/>[main.lua]"]
+  node_highlight_sidecars[("Highlight sidecars")]
+  node_ko_events["KOReader events"]
+end
+
+subgraph group_shelf["Mosaic Shelf"]
+  node_shelf_plugin["Mosaic plugin<br/>[main.lua]"]
+  node_cover_browser["Cover browser"]
+end
+
+node_reader(("KOReader reader"))
+node_translations[("Translation catalog<br/>[translations.py]")]
+
+node_reader -->|"requests metadata"| node_metadata_plugin
+node_metadata_plugin -->|"queries sources"| node_metadata_sources
+node_metadata_plugin -->|"updates book"| node_book_data
+node_reader -->|"requests quote"| node_highlight_plugin
+node_ko_events -->|"triggers display"| node_highlight_plugin
+node_highlight_plugin -->|"scans highlights"| node_highlight_sidecars
+node_reader -->|"enables overlay"| node_shelf_plugin
+node_shelf_plugin -->|"layers on"| node_cover_browser
+
+click node_metadata_plugin "https://github.com/raelales/fineko/blob/main/atualizarmetadados.koplugin/main.lua"
+click node_highlight_plugin "https://github.com/raelales/fineko/blob/main/destaquealeatorio.koplugin/main.lua"
+click node_shelf_plugin "https://github.com/raelales/fineko/blob/main/estantemosaico.koplugin/main.lua"
+click node_translations "https://github.com/raelales/fineko/blob/main/i18n/translations.py"
+
+classDef toneNeutral fill:#f8fafc,stroke:#334155,stroke-width:1.5px,color:#0f172a
+classDef toneBlue fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
+classDef toneAmber fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f
+classDef toneMint fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
+classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
+classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
+classDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
+class node_metadata_plugin,node_metadata_sources,node_book_data toneBlue
+class node_highlight_plugin,node_highlight_sidecars,node_ko_events,node_translations toneAmber
+class node_shelf_plugin,node_cover_browser toneMint
+class node_reader toneIndigo
 ```
 
-## Support
+## Components
 
-If this project helps you, you can support the work: https://raelales.com/apoiar
+### Metadata Updates
+
+- [Metadata plugin](https://github.com/raelales/fineko/blob/main/atualizarmetadados.koplugin/main.lua): `atualizarmetadados.koplugin/main.lua`
+- **Metadata sources**
+- **Book data**
+
+### Random Highlights
+
+- [Highlight plugin](https://github.com/raelales/fineko/blob/main/destaquealeatorio.koplugin/main.lua): `destaquealeatorio.koplugin/main.lua`
+- **Highlight sidecars**
+- **KOReader events**
+
+### Mosaic Shelf
+
+- [Mosaic plugin](https://github.com/raelales/fineko/blob/main/estantemosaico.koplugin/main.lua): `estantemosaico.koplugin/main.lua`
+- **Cover browser**
+
+### Other components
+
+- **KOReader reader**
+- [Translation catalog](https://github.com/raelales/fineko/blob/main/i18n/translations.py): `i18n/translations.py`
+
+## Connections
+
+- KOReader reader → Metadata plugin: requests metadata (evidence: `README.md`)
+- Metadata plugin → Metadata sources: queries sources (evidence: `README.md`)
+- Metadata plugin → Book data: updates book (evidence: `README.md`)
+- KOReader reader → Highlight plugin: requests quote (evidence: `README.md`)
+- KOReader events → Highlight plugin: triggers display (evidence: `README.md`)
+- Highlight plugin → Highlight sidecars: scans highlights (evidence: `README.md`)
+- KOReader reader → Mosaic plugin: enables overlay (evidence: `README.md`)
+- Mosaic plugin → Cover browser: layers on (evidence: `README.md`)
