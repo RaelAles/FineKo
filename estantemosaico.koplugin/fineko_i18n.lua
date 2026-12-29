@@ -39,7 +39,6 @@ local function normalize(lang)
     if not base then return "en" end
     base = base:lower()
     if base == "nb" or base == "nn" then base = "no" end
-    if base == "iw" then base = "he" end
     return base
 end
 

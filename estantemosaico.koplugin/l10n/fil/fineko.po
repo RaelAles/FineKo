@@ -65,6 +65,39 @@ msgstr "ISBN:"
 msgid "Palavras-chave"
 msgstr "Mga keyword"
 
+msgid "Biografia, Autobiografia, Memórias"
+msgstr "Talambuhay, Awtobiyograpiya, Alaala"
+
+msgid "Negócios, Finanças, Economia"
+msgstr "Negosyo, Pananalapi, Ekonomiya"
+
+msgid "Policial, Suspense, Terror"
+msgstr "Krimen, Suspense, Katatakutan"
+
+msgid "Ficção, Romance, Literatura"
+msgstr "Kathang-isip, Romansa, Panitikan"
+
+msgid "História, Geopolítica, Política"
+msgstr "Kasaysayan, Heopolitika, Politika"
+
+msgid "Filosofia, Sociologia, Ciências Humanas"
+msgstr "Pilosopiya, Sosyolohiya, Humanidades"
+
+msgid "Psicologia, Saúde Mental, Comportamento"
+msgstr "Sikolohiya, Kalusugang Pangkaisipan, Pag-uugali"
+
+msgid "Religião, Espiritualidade, Fé"
+msgstr "Relihiyon, Espirituwalidad, Pananampalataya"
+
+msgid "Ciências, Tecnologia, Computação"
+msgstr "Agham, Teknolohiya, Kompyuter"
+
+msgid "Fantasia, Ficção Científica, Sci-Fi"
+msgstr "Pantasiya, Kathang-isip na Agham, Sci-Fi"
+
+msgid "Autoajuda, Desenvolvimento Pessoal, Motivação"
+msgstr "Pansariling Tulong, Pagpapaunlad ng Sarili, Motibasyon"
+
 msgid "Idioma"
 msgstr "Wika"
 

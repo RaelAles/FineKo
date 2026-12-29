@@ -16,6 +16,8 @@ local EstanteMosaico = WidgetContainer:extend{
     name = "estantemosaico",
 }
 
+local coverbrowser_warned = false
+
 function EstanteMosaico:init()
     -- Menu só na estante (FileManager), não dentro do leitor.
     if not (self.ui and self.ui.document) and self.ui and self.ui.menu then
@@ -26,13 +28,17 @@ function EstanteMosaico:init()
     -- Depende do plugin nativo "Cover browser" em modo mosaico. Overlay.apply()
     -- é idempotente e retorna false (permitindo nova tentativa) enquanto o
     -- coverbrowser não estiver carregado/disponível.
-    if not Overlay.apply() then
+    if not Overlay.apply() and not coverbrowser_warned then
+        coverbrowser_warned = true
         logger.warn("Estante mosaico: coverbrowser nativo indisponível; "
             .. "ative o plugin 'Cover browser' em modo mosaico.")
     end
 end
 
 function EstanteMosaico:refresh()
+    -- Reaplica o monkeypatch (idempotente): se a instância do FileManager foi
+    -- fechada e reutilizada ao voltar do leitor, o overlay precisa ser refeito.
+    Overlay.apply()
     -- Apenas repinta: paintItem/settingOn leem as opções no momento da pintura,
     -- então não é preciso reconstruir os itens (updateItems) para um simples
     -- liga/desliga.
@@ -71,15 +77,9 @@ function EstanteMosaico:addToMainMenu(menu_items)
     }
 end
 
--- Teardown defensivo do monkeypatch. O KOReader exige reiniciar ao desativar
--- um plugin, então `Overlay.restore()` não é chamado pelo PluginLoader; aqui
--- ele é acionado quando a instância da ESTANTE é destruída. O guarda por
--- documento evita desfazer o overlay no fechamento do LEITOR (senão a estante
--- voltaria sem overlay ao sair de um livro).
-function EstanteMosaico:onCloseWidget()
-    if self.ui and not self.ui.document then
-        Overlay.restore()
-    end
-end
+-- Não restauramos o monkeypatch em onCloseWidget: o KOReader pode fechar e
+-- reutilizar a instância do FileManager ao abrir um livro, o que desfaria o
+-- overlay da estante até reiniciar. `Overlay.restore()` fica disponível apenas
+-- como teardown defensivo/manual (o PluginLoader exige reinício ao desativar).
 
 return EstanteMosaico

@@ -65,6 +65,39 @@ msgstr "ISBN :"
 msgid "Palavras-chave"
 msgstr "Mots-clés"
 
+msgid "Biografia, Autobiografia, Memórias"
+msgstr "Biographie, Autobiographie, Mémoires"
+
+msgid "Negócios, Finanças, Economia"
+msgstr "Affaires, Finances, Économie"
+
+msgid "Policial, Suspense, Terror"
+msgstr "Policier, Suspense, Horreur"
+
+msgid "Ficção, Romance, Literatura"
+msgstr "Fiction, Roman, Littérature"
+
+msgid "História, Geopolítica, Política"
+msgstr "Histoire, Géopolitique, Politique"
+
+msgid "Filosofia, Sociologia, Ciências Humanas"
+msgstr "Philosophie, Sociologie, Sciences humaines"
+
+msgid "Psicologia, Saúde Mental, Comportamento"
+msgstr "Psychologie, Santé mentale, Comportement"
+
+msgid "Religião, Espiritualidade, Fé"
+msgstr "Religion, Spiritualité, Foi"
+
+msgid "Ciências, Tecnologia, Computação"
+msgstr "Sciences, Technologie, Informatique"
+
+msgid "Fantasia, Ficção Científica, Sci-Fi"
+msgstr "Fantasy, Science-fiction, SF"
+
+msgid "Autoajuda, Desenvolvimento Pessoal, Motivação"
+msgstr "Développement personnel, Croissance personnelle, Motivation"
+
 msgid "Idioma"
 msgstr "Langue"
 

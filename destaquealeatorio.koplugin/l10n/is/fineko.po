@@ -65,6 +65,39 @@ msgstr "ISBN:"
 msgid "Palavras-chave"
 msgstr "Lykilorð"
 
+msgid "Biografia, Autobiografia, Memórias"
+msgstr "Ævisaga, Sjálfsævisaga, Minningar"
+
+msgid "Negócios, Finanças, Economia"
+msgstr "Viðskipti, Fjármál, Hagfræði"
+
+msgid "Policial, Suspense, Terror"
+msgstr "Glæpur, Spenna, Hrollvekja"
+
+msgid "Ficção, Romance, Literatura"
+msgstr "Skáldskapur, Rómantík, Bókmenntir"
+
+msgid "História, Geopolítica, Política"
+msgstr "Saga, Landfræðipólitík, Stjórnmál"
+
+msgid "Filosofia, Sociologia, Ciências Humanas"
+msgstr "Heimspeki, Félagsfræði, Hugvísindi"
+
+msgid "Psicologia, Saúde Mental, Comportamento"
+msgstr "Sálfræði, Geðheilsa, Hegðun"
+
+msgid "Religião, Espiritualidade, Fé"
+msgstr "Trúarbrögð, Andlegheit, Trú"
+
+msgid "Ciências, Tecnologia, Computação"
+msgstr "Vísindi, Tækni, Tölvunarfræði"
+
+msgid "Fantasia, Ficção Científica, Sci-Fi"
+msgstr "Fantasia, Vísindaskáldskapur, Sci-Fi"
+
+msgid "Autoajuda, Desenvolvimento Pessoal, Motivação"
+msgstr "Sjálfshjálp, Persónulegur þroski, Hvatning"
+
 msgid "Idioma"
 msgstr "Tungumál"
 

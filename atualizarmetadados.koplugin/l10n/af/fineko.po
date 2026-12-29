@@ -65,6 +65,39 @@ msgstr "ISBN:"
 msgid "Palavras-chave"
 msgstr "Sleutelwoorde"
 
+msgid "Biografia, Autobiografia, Memórias"
+msgstr "Biografie, Outobiografie, Memoires"
+
+msgid "Negócios, Finanças, Economia"
+msgstr "Besigheid, Finansies, Ekonomie"
+
+msgid "Policial, Suspense, Terror"
+msgstr "Misdaad, Spanning, Gruwel"
+
+msgid "Ficção, Romance, Literatura"
+msgstr "Fiksie, Romanse, Letterkunde"
+
+msgid "História, Geopolítica, Política"
+msgstr "Geskiedenis, Geopolitiek, Politiek"
+
+msgid "Filosofia, Sociologia, Ciências Humanas"
+msgstr "Filosofie, Sosiologie, Geesteswetenskappe"
+
+msgid "Psicologia, Saúde Mental, Comportamento"
+msgstr "Sielkunde, Geestesgesondheid, Gedrag"
+
+msgid "Religião, Espiritualidade, Fé"
+msgstr "Godsdiens, Spiritualiteit, Geloof"
+
+msgid "Ciências, Tecnologia, Computação"
+msgstr "Wetenskap, Tegnologie, Rekenaarkunde"
+
+msgid "Fantasia, Ficção Científica, Sci-Fi"
+msgstr "Fantasie, Wetenskapsfiksie, Sci-Fi"
+
+msgid "Autoajuda, Desenvolvimento Pessoal, Motivação"
+msgstr "Selfhulp, Persoonlike Ontwikkeling, Motivering"
+
 msgid "Idioma"
 msgstr "Taal"
 

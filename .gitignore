@@ -1,6 +1,9 @@
 __pycache__/
 *.pyc
 
+# Dependências locais
+node_modules/
+
 # Estado local do Wrangler
 .wrangler/
 

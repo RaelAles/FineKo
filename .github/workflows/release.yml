@@ -5,12 +5,12 @@ on:
     tags:
       - 'v*'
 
-permissions:
-  contents: write
-
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
       - name: Baixar o código da tag
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -19,11 +19,17 @@ jobs:
         run: |
           set -e
           sudo apt-get update -qq
-          sudo apt-get install -y -qq luajit
+          sudo apt-get install -y -qq luajit gettext
           find . -name '*.lua' -not -path './.git/*' -print0 \
             | while IFS= read -r -d '' f; do
-                luajit -e "assert(loadfile('$f'))" || exit 1
+                luajit -bl "$f" /dev/null || exit 1
               done
+
+      - name: Validar catálogos i18n
+        run: |
+          set -e
+          python3 i18n/build.py
+          git diff --exit-code
 
       - name: Empacotar tudo em um único zip
         run: |
@@ -34,7 +40,8 @@ jobs:
           # .gitignore e .gitattributes são metadados do repositório.
           zip -r "$NAME" . \
             -x '.git/*' '.git' '.github/*' '.github' \
-               '.gitignore' '.gitattributes' '*.zip'
+               '.gitignore' '.gitattributes' '*.zip' \
+               '.codegraph/*' '.codegraph' '*.pyc' '__pycache__/*' 'node_modules/*'
           echo "Arquivo gerado:"
           unzip -l "$NAME"
           echo "ZIP_NAME=$NAME" >> "$GITHUB_ENV"

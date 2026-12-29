@@ -51,12 +51,30 @@ local LANG_QIDS = {
 }
 
 local UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
+-- Accept-Language acompanha o idioma ativo da UI (evita vitrines sempre em
+-- português quando o usuário usa outro idioma).
+local function currentAcceptLanguage()
+    local lang
+    if rawget(_G, "G_reader_settings") then
+        local ok, v = pcall(function() return G_reader_settings:readSetting("language") end)
+        if ok and type(v) == "string" and v ~= "" then lang = v end
+    end
+    if not lang or lang == "" then lang = GetText.current_lang end
+    lang = tostring(lang or "en"):gsub("%..*$", ""):gsub("_", "-")
+    local base = lang:match("^([%a]+)") or "en"
+    base = base:lower()
+    if base == "en" then return "en" end
+    if lang:match("^%a%a%-%a+") or lang:match("^%a%a%a%-%a+") then
+        return lang .. "," .. base .. ";q=0.9,en;q=0.8"
+    end
+    return base .. ",en;q=0.8"
+end
 -- Accept-Encoding: identity é OBRIGATÓRIO: o LuaSocket não descomprime gzip e
 -- a Amazon comprime por padrão — sem isso, o HTML chega como bytes comprimidos
 -- e nenhum padrão de extração casa (a Amazon "nunca encontrava nada").
 local HEADERS_BROWSER = {
     ["User-Agent"] = UA,
-    ["Accept-Language"] = "pt-BR,pt;q=0.9,en;q=0.8",
+    ["Accept-Language"] = currentAcceptLanguage(),
     ["Accept-Encoding"] = "identity",
 }
 
@@ -142,17 +160,17 @@ local FIELDS = {
 -- Categorias predefinidas oferecidas SEMPRE no seletor de palavras-chave,
 -- além dos resultados das fontes — padroniza a classificação da biblioteca.
 local KEYWORD_PRESETS = {
-    "Autoajuda, Desenvolvimento Pessoal, Motivação",
-    "Biografia, Autobiografia, Memórias",
-    "Negócios, Finanças, Economia",
-    "Ficção, Romance, Literatura",
-    "História, Geopolítica, Política",
-    "Filosofia, Sociologia, Ciências Humanas",
-    "Religião, Espiritualidade, Fé",
-    "Psicologia, Saúde Mental, Comportamento",
-    "Ciências, Tecnologia, Computação",
-    "Fantasia, Ficção Científica, Sci-Fi",
-    "Policial, Suspense, Terror",
+    _("Autoajuda, Desenvolvimento Pessoal, Motivação"),
+    _("Biografia, Autobiografia, Memórias"),
+    _("Negócios, Finanças, Economia"),
+    _("Ficção, Romance, Literatura"),
+    _("História, Geopolítica, Política"),
+    _("Filosofia, Sociologia, Ciências Humanas"),
+    _("Religião, Espiritualidade, Fé"),
+    _("Psicologia, Saúde Mental, Comportamento"),
+    _("Ciências, Tecnologia, Computação"),
+    _("Fantasia, Ficção Científica, Sci-Fi"),
+    _("Policial, Suspense, Terror"),
 }
 
 local AtualizarMetadados = WidgetContainer:extend{
@@ -256,6 +274,29 @@ end
 local function trim(s)
     if type(s) ~= "string" then return s end
     return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+-- Trunca por CARACTERES (não bytes), preservando UTF-8 válido.
+local function truncateChars(s, n)
+    s = tostring(s or "")
+    local chars = util.splitToChars(s)
+    if #chars > n then
+        return table.concat(chars, "", 1, n) .. "…"
+    end
+    return s
+end
+
+local function validISBN13(isbn)
+    if type(isbn) ~= "string" or #isbn ~= 13 or not isbn:match("^97[89]%d+$") then
+        return false
+    end
+    local sum = 0
+    for i = 1, 12 do
+        local d = tonumber(isbn:sub(i, i)) or 0
+        sum = sum + d * (i % 2 == 1 and 1 or 3)
+    end
+    local check = (10 - (sum % 10)) % 10
+    return check == tonumber(isbn:sub(13, 13))
 end
 
 -- Percent-encoding correto (acentos UTF-8 viram %C3%A7 etc.; espaço vira +).
@@ -438,7 +479,7 @@ function AtualizarMetadados:showISBNDialog(file)
                       -- Sem validar, caracteres como &, / e ? quebrariam as
                       -- query strings dos endpoints (requisições malformadas).
                       local valid = (#isbn == 10 and isbn:match("^%d%d%d%d%d%d%d%d%d[%dX]$"))
-                          or (#isbn == 13 and isbn:match("^%d+$"))
+                          or validISBN13(isbn)
                       if not valid then
                           UIManager:show(InfoMessage:new{
                               text = _("ISBN inválido. Informe 10 ou 13 dígitos (apenas números)."),
@@ -468,7 +509,9 @@ local function extractISBN(identifiers)
     else
         ids = tostring(identifiers)
     end
-    return ids:match("97[89][%d%-]+%d")
+    local isbn = ids:match("97[89][%d%-]+%d")
+    if not isbn then return nil end
+    return (isbn:gsub("[^%dXx]", ""))
 end
 
 -- Metadados atuais do documento: doc_props (gravados na primeira abertura ou
@@ -491,6 +534,7 @@ function AtualizarMetadados:getLocalProps(file)
         if ok_ds and ds then
             local saved = ds:readSetting("doc_props")
             if type(saved) == "table" then identifiers = saved.identifiers end
+            if type(ds.close) == "function" then pcall(ds.close, ds) end
         end
     end
     local ok, props = pcall(FileManagerBookInfo.extendProps, original, file)
@@ -508,7 +552,7 @@ function AtualizarMetadados:buildLocalMerged(props)
         local v = props[f.key]
         if v ~= nil and v ~= "" then
             merged[f.key] = v
-            merged._field_options[f.key] = { { value = v, sources = { "documento" } } }
+            merged._field_options[f.key] = { { value = v } }
         end
     end
     local isbn = extractISBN(props.identifiers)
@@ -577,7 +621,7 @@ function AtualizarMetadados:searchGoogleBooks(isbn)
 end
 
 function AtualizarMetadados:searchGoogleBooksV1(isbn)
-    local body = httpGet("https://www.googleapis.com/books/v1/volumes?q=isbn:" .. isbn .. "&country=BR")
+    local body = httpGet("https://www.googleapis.com/books/v1/volumes?q=isbn:" .. isbn .. "&country=BR", HEADERS_BROWSER)
     if not body then return nil end
 
     local data_ok, data = pcall(json.decode, body)
@@ -623,7 +667,7 @@ end
 -- plugin google do Calibre usa — devolve metadados completos em XML
 -- Atom/Dublin Core e não sofre da cota da API v1.
 function AtualizarMetadados:searchGoogleBooksGData(isbn)
-    local body = httpGet("https://books.google.com/books/feeds/volumes?q=isbn:" .. isbn)
+    local body = httpGet("https://books.google.com/books/feeds/volumes?q=isbn:" .. isbn, HEADERS_BROWSER)
     if not body then return nil end
     local metadata = self:parseGDataFeed(body)
 
@@ -634,7 +678,7 @@ function AtualizarMetadados:searchGoogleBooksGData(isbn)
         local d = metadata.description
         if not d or d:find("%.%.%.%s*$") or d:find("…%s*$") then
             local vbody = httpGet("https://books.google.com/books/feeds/volumes/"
-                .. metadata._volume_id)
+                .. metadata._volume_id, HEADERS_BROWSER)
             if vbody then
                 local vmeta = self:parseGDataFeed(vbody)
                 if vmeta and vmeta.description
@@ -706,7 +750,7 @@ end
 -- do volume, com o qual montamos as URLs de capa (sem título/autor).
 function AtualizarMetadados:searchGoogleBooksViewAPI(isbn)
     local body = httpGet("https://books.google.com/books?jscmd=viewapi&bibkeys=ISBN:"
-        .. isbn .. "&callback=x")
+        .. isbn .. "&callback=x", HEADERS_BROWSER)
     if not body then return nil end
 
     -- IDs de volume são alfanuméricos com - e _; o JSON escapa & como &,
@@ -810,7 +854,7 @@ function AtualizarMetadados:searchInventaire(isbn, target_lang)
     -- descrições/rótulos mais prováveis; chaves nulas caem no fallback abaixo.
     target_lang = target_lang or normalizeLang(GetText.current_lang)
     local url = "https://inventaire.io/api/entities/by-uris?uris=isbn:" .. isbn
-    local body = httpGet(url)
+    local body = httpGet(url, HEADERS_BROWSER)
     if not body then return nil end
 
     local data_ok, data = pcall(json.decode, body)
@@ -835,7 +879,7 @@ function AtualizarMetadados:searchInventaire(isbn, target_lang)
     -- Obra associada → descrição e autores.
     local work_uri = edition.claims["wdt:P629"] and edition.claims["wdt:P629"][1]
     if work_uri then
-        body = httpGet("https://inventaire.io/api/entities/by-uris?uris=" .. work_uri)
+        body = httpGet("https://inventaire.io/api/entities/by-uris?uris=" .. work_uri, HEADERS_BROWSER)
         if body then
             data_ok, data = pcall(json.decode, body)
             if data_ok and data and data.entities then
@@ -861,7 +905,7 @@ function AtualizarMetadados:searchInventaire(isbn, target_lang)
                     end
                     if #kw_uris > 0 then
                         local kb = httpGet("https://inventaire.io/api/entities/by-uris?uris="
-                            .. table.concat(kw_uris, "|"))
+                            .. table.concat(kw_uris, "|"), HEADERS_BROWSER)
                         if kb then
                             local kok, kdata = pcall(json.decode, kb)
                             if kok and kdata and kdata.entities then
@@ -884,7 +928,7 @@ function AtualizarMetadados:searchInventaire(isbn, target_lang)
                             table.insert(uris, author_uri)
                         end
                         if #uris > 0 then
-                            body = httpGet("https://inventaire.io/api/entities/by-uris?uris=" .. table.concat(uris, "|"))
+                            body = httpGet("https://inventaire.io/api/entities/by-uris?uris=" .. table.concat(uris, "|"), HEADERS_BROWSER)
                             if body then
                                 data_ok, data = pcall(json.decode, body)
                                 if data_ok and data and data.entities then
@@ -922,7 +966,7 @@ function AtualizarMetadados:searchAmazon(domain, lang, isbn, trusted_title)
     -- próprio search_engines.py do Calibre), então o cache confiável é este.
     local function waybackFallback(url)
         local avail = httpGet("https://archive.org/wayback/available?url="
-            .. urlEncode(url:gsub("^https?://", "")))
+            .. urlEncode(url:gsub("^https?://", "")), HEADERS_BROWSER)
         if not avail then return nil end
         local ok, data = pcall(json.decode, avail)
         local snap = ok and data and data.archived_snapshots
@@ -1322,12 +1366,10 @@ function AtualizarMetadados:mergeResults(results, isbn, target_lang)
                 local s = effScore(r, f.key)
                 local dup = seen[norm]
                 if dup then
-                    table.insert(dup.sources, r.source)
                     -- Mesmo valor oferecido por outra fonte: vale o melhor escore.
                     if s > dup.score then dup.score = s end
                 else
-                    local opt = { value = v, sources = { r.source },
-                                  score = s, idx = #opts + 1 }
+                    local opt = { value = v, score = s, idx = #opts + 1 }
                     seen[norm] = opt
                     table.insert(opts, opt)
                 end
@@ -1345,7 +1387,24 @@ function AtualizarMetadados:mergeResults(results, isbn, target_lang)
     merged._field_options = field_options
 
     -- O idioma detectado/alvo é mais confiável que o relatado por uma fonte só.
-    if target_lang then merged.language = target_lang end
+    if target_lang then
+        merged.language = target_lang
+        -- Garante que o valor atual apareça (com ✓) no seletor de idiomas e
+        -- possa ser reescolhido depois de trocado.
+        local lopts = field_options.language
+        if lopts then
+            local found = false
+            for _j, o in ipairs(lopts) do
+                if normValue(o.value) == normValue(target_lang) then
+                    found = true
+                    break
+                end
+            end
+            if not found then
+                table.insert(lopts, 1, { value = target_lang })
+            end
+        end
+    end
 
     -- Capas: uma entrada por fonte que tiver, na ordem de prioridade, mais as
     -- capas dedicadas por ISBN. pickBestCover() escolhe a de maior qualidade.
@@ -1388,6 +1447,20 @@ function MetadataPage:init()
 end
 
 function AtualizarMetadados:showResultWindow(file, merged)
+    -- Se já existe uma janela de resultado aberta, fecha-a antes de criar a
+    -- nova. Sem isso, a janela antiga continuava visível, os callbacks fechavam
+    -- a janela errada e o cache global de capas era limpo sob os pés dela.
+    if self._result_window and UIManager:isWidgetShown(self._result_window) then
+        local prev_merged = self._result_merged
+        UIManager:close(self._result_window)
+        self._result_window = nil
+        if prev_merged and prev_merged ~= merged then
+            prev_merged._covers_valid = nil
+            prev_merged._cover_choice = nil
+            clearCoverCache()
+        end
+    end
+    self._result_merged = merged
     local self_ref = self
     local kv_pairs = {}
 
@@ -1406,7 +1479,7 @@ function AtualizarMetadados:showResultWindow(file, merged)
             display = _("(vazio — tocar para adicionar)")
         else
             display = tostring(val):gsub("%s+", " ")
-            if #display > 140 then display = display:sub(1, 140) .. "…" end
+            display = truncateChars(display, 140)
         end
         table.insert(kv_pairs, {
             label .. ":", display,
@@ -1448,13 +1521,17 @@ function AtualizarMetadados:showResultWindow(file, merged)
     -- "Aplicar ao livro" vira um botão de verdade: o ícone de confirmação na
     -- barra de título (toque aplica; toque longo explica). O KeyValuePage não
     -- tem rodapé de botões, mas expõe esse ícone de ação — padrão do KOReader.
-    self._result_window = MetadataPage:new{
+    local page
+    page = MetadataPage:new{
         title = _("Metadados encontrados"),
         title_bar_align = "center",
         value_overflow_align = "right",
         kv_pairs = kv_pairs,
         close_callback = function()
-            self_ref._result_window = nil
+            if self_ref._result_window == page then
+                self_ref._result_window = nil
+                self_ref._result_merged = nil
+            end
         end,
         title_bar_left_icon = "check",
         title_bar_left_icon_tap_callback = function()
@@ -1497,15 +1574,15 @@ function AtualizarMetadados:buildKeywordOptions(opts)
     for _i, preset in ipairs(KEYWORD_PRESETS) do
         if not seen[normValue(preset)] then
             seen[normValue(preset)] = true
-            table.insert(combined, { value = preset, sources = { "predefinida" } })
+            table.insert(combined, { value = preset })
         end
     end
     return combined
 end
 
--- Seletor de alternativas para um campo: um botão por valor encontrado, com a
---(s) fonte(s) entre colchetes. Toque aplica; toque longo mostra o valor
--- completo (útil para descrições); o último botão permite editar manualmente.
+-- Seletor de alternativas para um campo: um botão por valor encontrado.
+-- Toque aplica; toque longo mostra o valor completo (útil para descrições);
+-- o último botão permite editar manualmente.
 function AtualizarMetadados:showFieldPicker(file, merged, field, opts)
     local self_ref = self
     local dialog
@@ -1513,6 +1590,7 @@ function AtualizarMetadados:showFieldPicker(file, merged, field, opts)
 
     local function apply(opt)
         merged[field.key] = opt.value
+        if merged._cleared then merged._cleared[field.key] = nil end
         UIManager:close(dialog)
         if self_ref._result_window then
             UIManager:close(self_ref._result_window)
@@ -1523,7 +1601,7 @@ function AtualizarMetadados:showFieldPicker(file, merged, field, opts)
     local buttons = {}
     for _i, opt in ipairs(opts) do
         local one_line = tostring(opt.value):gsub("%s+", " ")
-        if #one_line > 60 then one_line = one_line:sub(1, 60) .. "…" end
+        one_line = truncateChars(one_line, 60)
         local mark = (tostring(opt.value) == current) and "\u{2713} " or ""
         table.insert(buttons, {{
             text = mark .. one_line,
@@ -1576,6 +1654,8 @@ function AtualizarMetadados:editFieldManual(file, merged, field)
               callback = function()
                   local v = trim(dialog:getInputText())
                   merged[field.key] = v ~= "" and v or nil
+                  merged._cleared = merged._cleared or {}
+                  merged._cleared[field.key] = (v == "")
                   UIManager:close(dialog)
                   if self_ref._result_window then
                       UIManager:close(self_ref._result_window)
@@ -1806,14 +1886,33 @@ function AtualizarMetadados:applyMetadata(file, merged)
     local flush_failed = false
     local ok, err = pcall(function()
         local existing = DocSettings:findCustomMetadataFile(file)
-        local cds = DocSettings.openSettingsFile(existing)
+
+        -- Lê doc_props do sidecar original e libera o DocSettings.
+        local doc_props
+        local ds = DocSettings:open(file)
+        doc_props = ds:readSetting("doc_props")
+        if type(ds.close) == "function" then pcall(ds.close, ds) end
+
+        -- openSettingsFile recebe um caminho; quando o livro ainda não tem
+        -- custom_metadata.lua, calcula o caminho no sidecar em vez de passar nil.
+        local custom_path = existing
+        if not custom_path and DocSettings.getSidecarDir then
+            custom_path = DocSettings:getSidecarDir(file) .. "/custom_metadata.lua"
+        end
+        local cds = DocSettings.openSettingsFile(custom_path)
 
         if not existing then
-            local ds = DocSettings:open(file)
-            cds:saveSetting("doc_props", ds:readSetting("doc_props") or {})
+            cds:saveSetting("doc_props", doc_props or {})
         end
 
         local props = cds:readSetting("custom_props", {})
+        if type(props) ~= "table" then props = {} end
+        -- Campos explicitamente limpos pelo usuário são removidos do sidecar.
+        if type(merged._cleared) == "table" then
+            for _i, f in ipairs(FIELDS) do
+                if merged._cleared[f.key] then props[f.key] = nil end
+            end
+        end
         for _i, f in ipairs(FIELDS) do
             local v = merged[f.key]
             if v ~= nil and v ~= "" then props[f.key] = v end
@@ -1850,6 +1949,7 @@ function AtualizarMetadados:applyMetadata(file, merged)
     if self._result_window then
         UIManager:close(self._result_window)
         self._result_window = nil
+        self._result_merged = nil
     end
 
     if merged.cover_candidates and #merged.cover_candidates > 0 then
@@ -1906,7 +2006,10 @@ function AtualizarMetadados:renameToStandard(file, merged)
     if not new_name then return end
     local fm = FileManager.instance
     if fm and fm.renameFile then
-        pcall(fm.renameFile, fm, file, new_name, true)
+        local ok, err = pcall(fm.renameFile, fm, file, new_name, true)
+        if not ok then
+            logger.warn("Atualizar metadados: falha ao renomear", file, "para", new_name, err)
+        end
     end
 end
 
@@ -1920,18 +2023,29 @@ function AtualizarMetadados:applyBestCover(file, merged)
     local path = self:pickBestCover(merged)
     local success = false
     if path then
+        local old = DocSettings:findCustomCoverFile(file)
+        local backup
+        if old then
+            backup = old .. ".bak"
+            os.remove(backup)
+            if not os.rename(old, backup) then
+                backup = nil
+                os.remove(old)
+            end
+        end
         local ok, flushed = pcall(function()
             -- Remove capa custom anterior: pode ter outra extensão (ex. um
             -- cover.img de versão antiga do plugin) e o KOReader pegaria
             -- qualquer cover.* do sidecar de forma indeterminada.
-            local old = DocSettings:findCustomCoverFile(file)
-            if old then os.remove(old) end
             return DocSettings:flushCustomCover(file, path)
         end)
         success = ok and flushed == true -- flushCustomCover devolve true se copiou
         if success then
+            if backup then os.remove(backup) end
             UIManager:broadcastEvent(Event:new("InvalidateMetadataCache", file))
             UIManager:broadcastEvent(Event:new("BookMetadataChanged"))
+        elseif backup then
+            os.rename(backup, old)
         end
     end
 

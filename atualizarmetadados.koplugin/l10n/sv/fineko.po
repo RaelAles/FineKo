@@ -65,6 +65,39 @@ msgstr "ISBN:"
 msgid "Palavras-chave"
 msgstr "Nyckelord"
 
+msgid "Biografia, Autobiografia, Memórias"
+msgstr "Biografi, Självbiografi, Memoarer"
+
+msgid "Negócios, Finanças, Economia"
+msgstr "Affärer, Ekonomi, Finans"
+
+msgid "Policial, Suspense, Terror"
+msgstr "Kriminal, Spänning, Skräck"
+
+msgid "Ficção, Romance, Literatura"
+msgstr "Skönlitteratur, Roman, Litteratur"
+
+msgid "História, Geopolítica, Política"
+msgstr "Historia, Geopolitik, Politik"
+
+msgid "Filosofia, Sociologia, Ciências Humanas"
+msgstr "Filosofi, Sociologi, Humaniora"
+
+msgid "Psicologia, Saúde Mental, Comportamento"
+msgstr "Psykologi, Psykisk hälsa, Beteende"
+
+msgid "Religião, Espiritualidade, Fé"
+msgstr "Religion, Andlighet, Tro"
+
+msgid "Ciências, Tecnologia, Computação"
+msgstr "Vetenskap, Teknik, Datavetenskap"
+
+msgid "Fantasia, Ficção Científica, Sci-Fi"
+msgstr "Fantasy, Science fiction, Sci-Fi"
+
+msgid "Autoajuda, Desenvolvimento Pessoal, Motivação"
+msgstr "Självhjälp, Personlig utveckling, Motivation"
+
 msgid "Idioma"
 msgstr "Språk"
 

@@ -69,11 +69,14 @@ end
 local function getTitle(item)
     if item._em_title then return item._em_title end
     local bookinfo = getBIM():getBookInfo(item.filepath)
-    local title = bookinfo and bookinfo.title
-    if not title or title == "" then
+    local title_from_bookinfo = bookinfo and bookinfo.title
+    local title
+    if title_from_bookinfo and title_from_bookinfo ~= "" then
+        title = title_from_bookinfo
+        item._em_title = title
+    else
         title = stripExtension(item.text or "")
     end
-    if bookinfo then item._em_title = title end
     return title
 end
 
@@ -191,23 +194,13 @@ local function paintShortcut(item, bb, x, y)
 end
 
 -- Localiza o widget da capa dentro do item. O caminho interno do coverbrowser
--- (item[1][1][1]) é estável na v2026.07.1, mas frágil; se mudar, procuramos o
--- primeiro descendente com "dimen" em vez de perder o overlay em silêncio.
+-- (item[1][1][1]) é estável na v2026.07.1. Um fallback genérico escolheria o
+-- primeiro container com "dimen" (célula inteira), pintando a faixa no lugar
+-- errado; por isso mantemos só o caminho direto e logamos aviso se ele mudar.
 local function getCoverTarget(item)
     local direct = item[1] and item[1][1] and item[1][1][1]
     if direct and direct.dimen then return direct end
-    local seen = {}
-    local function find(node, depth)
-        if depth > 8 or type(node) ~= "table" or seen[node] then return nil end
-        seen[node] = true
-        if node ~= item and node.dimen then return node end
-        for i = 1, #node do
-            local found = find(node[i], depth + 1)
-            if found then return found end
-        end
-        return nil
-    end
-    return find(item, 0)
+    return nil
 end
 
 -- Desenha só os NOSSOS adornos (atalho + faixa + selo). Isolado para poder ser
@@ -228,7 +221,15 @@ local function drawOverlays(item, bb, x, y)
     local td = target.dimen
     -- A faixa só faz sentido sobre arte de capa real; em capas de texto
     -- (FakeCover) o título já aparece, então não duplicamos.
-    if settingOn("band") and item._has_cover_image then
+    local has_cover_image = item._has_cover_image
+    if has_cover_image == nil then
+        if not Overlay._warned_cover_field then
+            Overlay._warned_cover_field = true
+            logger.dbg("Estante mosaico: campo _has_cover_image ausente; usando fallback")
+        end
+        has_cover_image = true
+    end
+    if settingOn("band") and has_cover_image then
         paintBand(item, bb, td)
     end
     if settingOn("badge") then
@@ -319,10 +320,10 @@ function Overlay.apply()
 end
 
 -- Reverte o monkeypatch global. O KOReader hoje exige reiniciar o app ao
--- desativar um plugin, então isto é um teardown DEFENSIVO: o PluginLoader não
--- o chama sozinho. A instância da estante o aciona em
--- `EstanteMosaico:onCloseWidget` (e nunca no fechamento do leitor, para não
--- derrubar o overlay da estante ao voltar de um livro).
+-- desativar um plugin, então isto é um teardown DEFENSIVO/manual: o
+-- PluginLoader não o chama sozinho e a instância da estante NÃO o aciona em
+-- onCloseWidget (senão o overlay se perderia quando o FileManager é fechado e
+-- reutilizado ao abrir um livro).
 function Overlay.restore()
     if not Overlay._applied then return end
     local ok, MosaicMenu = pcall(require, "mosaicmenu")

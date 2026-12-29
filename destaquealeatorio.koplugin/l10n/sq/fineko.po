@@ -65,6 +65,39 @@ msgstr "ISBN:"
 msgid "Palavras-chave"
 msgstr "Fjalë kyçe"
 
+msgid "Biografia, Autobiografia, Memórias"
+msgstr "Biografi, Autobiografi, Kujtime"
+
+msgid "Negócios, Finanças, Economia"
+msgstr "Biznes, Financë, Ekonomi"
+
+msgid "Policial, Suspense, Terror"
+msgstr "Krim, Suspensë, Tmerr"
+
+msgid "Ficção, Romance, Literatura"
+msgstr "Trillim, Romancë, Letërsi"
+
+msgid "História, Geopolítica, Política"
+msgstr "Histori, Gjeopolitikë, Politikë"
+
+msgid "Filosofia, Sociologia, Ciências Humanas"
+msgstr "Filozofi, Sociologji, Shkenca Humane"
+
+msgid "Psicologia, Saúde Mental, Comportamento"
+msgstr "Psikologji, Shëndet Mendor, Sjellje"
+
+msgid "Religião, Espiritualidade, Fé"
+msgstr "Fe, Shpirtëri, Besim"
+
+msgid "Ciências, Tecnologia, Computação"
+msgstr "Shkencë, Teknologji, Informatikë"
+
+msgid "Fantasia, Ficção Científica, Sci-Fi"
+msgstr "Fantazi, Fiksion Shkencor, Sci-Fi"
+
+msgid "Autoajuda, Desenvolvimento Pessoal, Motivação"
+msgstr "Vetëndihmë, Zhvillim Personal, Motivim"
+
 msgid "Idioma"
 msgstr "Gjuha"
 

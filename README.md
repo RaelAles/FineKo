@@ -6,19 +6,19 @@ FineKo is a set of three add-ons for the KOReader e-reader. They fetch and merge
 
 ## Commands
 
-- Syntax-check all Lua files (same check as release CI): `find . -name '*.lua' -not -path './.git/*' -print0 | while IFS= read -r -d '' f; do luajit -e "assert(loadfile('$f'))" || exit 1; done`
-- Syntax-check a single file: `luajit -e "assert(loadfile('atualizarmetadados.koplugin/main.lua'))"`
+- Syntax-check all Lua files (same check as release CI): `find . -name '*.lua' -not -path './.git/*' -print0 | while IFS= read -r -d '' f; do luajit -bl "$f" /dev/null || exit 1; done`
+- Syntax-check a single file: `luajit -bl "atualizarmetadados.koplugin/main.lua" /dev/null`
 - Regenerate translation catalogs (`.po`/`.mo` for every plugin and language): `python3 i18n/build.py` — requires `msgfmt` (gettext) in PATH.
 - Release: push a `v*` tag; `.github/workflows/release.yml` validates all Lua files with luajit, zips the repo, and publishes a GitHub Release.
 - There is no automated test suite and no single-test command; CI only validates Lua syntax.
 
 ## Architecture
 
-FineKo is three independent KOReader plugins, one per root-level `*.koplugin` directory. There is no shared runtime module between them and no compilation step: each plugin directory contains its own `main.lua`, `_meta.lua`, a copy of `fineko_i18n.lua`, and `l10n/<locale>/fineko.po` + `fineko.mo`.
+FineKo is three independent KOReader plugins, one per root-level `*.koplugin` directory. There is no shared library at build time and no compilation step: each plugin directory contains its own `main.lua`, `_meta.lua`, a copy of `fineko_i18n.lua`, and `l10n/<locale>/fineko.po` + `fineko.mo`.
 
-- `atualizarmetadados.koplugin/main.lua` (`AtualizarMetadados`, a `WidgetContainer`): adds an "Atualizar metadados" entry to the FileManager file dialogs by invoking `addFileDialogButtons` on `FileManager`, history, collections, searcher and book info views, and patches `FileManagerBookInfo.extendProps` to show local ISBN/metadata. Sources are queried per ISBN by `searchGoogleBooks*` (v1, GData, ViewAPI), `searchOpenLibrary`, `searchInventaire`, `searchAmazon` (per-language domains) and `searchBingImages`/`extraCovers` for extra covers. `fetchMetadata`/`_fetchStep` run the sources as a progressive state machine; `mergeResults` normalizes and merges fields with scoring (field-level picker dialogs, `pickBestCover`, `showResultWindow`), and `applyMetadata`/`applyBestCover`/`renameToStandard` write results to the book via `DocSettings` and `FileManager`.
+- `atualizarmetadados.koplugin/main.lua` (`AtualizarMetadados`, a `WidgetContainer`): adds an "Atualizar metadados" entry to the FileManager, history, collections and searcher file dialogs by invoking `addFileDialogButtons`, and uses `FileManagerBookInfo.extendProps` to read local ISBN/metadata. Sources are queried per ISBN by `searchGoogleBooks*` (v1, GData, ViewAPI), `searchOpenLibrary`, `searchInventaire`, `searchAmazon` (per-language domains) and `searchBingImages`/`extraCovers` for extra covers. `fetchMetadata`/`_fetchStep` run the sources as a progressive state machine; `mergeResults` normalizes and merges fields with scoring (field-level picker dialogs, `pickBestCover`, `showResultWindow`), and `applyMetadata`/`applyBestCover`/`renameToStandard` write results to the book via `DocSettings` and `FileManager`.
 - `destaquealeatorio.koplugin/main.lua` (`RandomHighlight`): scans highlight sidecar metadata files across configured roots (`scanRoots`, incremental `scanTick`/`scanStep`, cached index in `indexCachePath`), picks an item with `pickFromIndex`/`pickFromHistory`/`pickRandomItem`, and shows it in a tappable `QuoteWidget` or `ButtonDialog`. Triggered on plugin `init` (startup) and `onResume` (wake from suspend), plus a manual menu action; behavior toggles live in `G_reader_settings` (`destaquealeatorio_on_startup`, `destaquealeatorio_on_resume`).
-- `estantemosaico.koplugin/main.lua` + `em_overlay.lua` (`EstanteMosaico` / `Overlay`): works as a layer over the native Cover browser plugin in mosaic mode. `Overlay.apply()` is idempotent and monkeypatches `MosaicMenu._updateItemsBuildUI` (and `FileChooser._updateItemsBuildUI` when already in mosaic mode) to replace `paintTo` with `Overlay.paintItem`, which draws the title band and progress/completed badge from `paintBand`/`paintBadge`. Menu options `estantemosaico_band` and `estantemosaico_badge` are read at paint time, so toggling only repaints (`refresh`); `Overlay.restore()` undoes the patch when the shelf instance is closed.
+- `estantemosaico.koplugin/main.lua` + `em_overlay.lua` (`EstanteMosaico` / `Overlay`): works as a layer over the native Cover browser plugin in mosaic mode. `Overlay.apply()` is idempotent and monkeypatches `MosaicMenu._updateItemsBuildUI` (and `FileChooser._updateItemsBuildUI` when already in mosaic mode) to replace `paintTo` with `Overlay.paintItem`, which draws the title band and progress/completed badge from `paintBand`/`paintBadge`. Menu options `estantemosaico_band` and `estantemosaico_badge` are read at paint time, so toggling only repaints (`refresh`); `Overlay.restore()` is available as a defensive/manual teardown hook (not called when the shelf widget closes, so the overlay survives FileManager being reused across book opens).
 
 ### Localization
 
@@ -101,14 +101,3 @@ class node_reader toneIndigo
 
 - **KOReader reader**
 - [Translation catalog](https://github.com/raelales/fineko/blob/main/i18n/translations.py): `i18n/translations.py`
-
-## Connections
-
-- KOReader reader → Metadata plugin: requests metadata (evidence: `README.md`)
-- Metadata plugin → Metadata sources: queries sources (evidence: `README.md`)
-- Metadata plugin → Book data: updates book (evidence: `README.md`)
-- KOReader reader → Highlight plugin: requests quote (evidence: `README.md`)
-- KOReader events → Highlight plugin: triggers display (evidence: `README.md`)
-- Highlight plugin → Highlight sidecars: scans highlights (evidence: `README.md`)
-- KOReader reader → Mosaic plugin: enables overlay (evidence: `README.md`)
-- Mosaic plugin → Cover browser: layers on (evidence: `README.md`)

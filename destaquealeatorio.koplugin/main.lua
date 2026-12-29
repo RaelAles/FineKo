@@ -67,6 +67,7 @@ local scan_active = false   -- varredura em andamento?
 local scan_changed = false  -- o índice mudou nesta varredura? (define se salva)
 local scan_stack = nil      -- pilha de diretórios a visitar
 local scan_seen = nil       -- conjunto de caminhos vistos (p/ podar removidos)
+local scan_pending_rescan = false -- pedido de nova varredura durante uma ativa
 
 -- O KOReader já semeia o RNG global no boot (frontend/random.lua); não
 -- reseedamos aqui para não interferir em outros consumidores.
@@ -138,12 +139,31 @@ local function docPathFromMetadata(meta_path)
     return base .. "." .. ext
 end
 
--- Contagem BARATA de destaques de um sidecar: dofile direto + extração, sem montar
--- props nem abrir o documento. Usada durante a varredura. Robusta a arquivos
+-- Carrega o sidecar como dados puros, sem expor os globais do KOReader
+-- (defesa em profundidade contra sidecars vindos de pacotes/sincronização).
+local function loadMetadataTable(meta_path)
+    local chunk
+    if setfenv then
+        chunk = loadfile(meta_path)
+        if chunk then
+            local ok_env = pcall(setfenv, chunk, {})
+            if not ok_env then return nil end
+        end
+    else
+        chunk = loadfile(meta_path, "t", {})
+    end
+    if not chunk then return nil end
+    local ok, t = pcall(chunk)
+    if ok and type(t) == "table" then return t end
+    return nil
+end
+
+-- Contagem BARATA de destaques de um sidecar: leitura direta + extração, sem
+-- montar props nem abrir o documento. Usada na varredura. Robusta a arquivos
 -- corrompidos/vazios (retorna 0).
 local function countItems(meta_path)
-    local ok, t = pcall(dofile, meta_path)
-    if not ok or type(t) ~= "table" then return 0 end
+    local t = loadMetadataTable(meta_path)
+    if not t then return 0 end
     return #extractHighlights(t.annotations, t.bookmarks, t.highlight)
 end
 
@@ -156,8 +176,10 @@ local function loadItems(doc_path)
     local items = extractHighlights(ds:readSetting("annotations"),
                                     ds:readSetting("bookmarks"),
                                     ds:readSetting("highlight"))
+    local doc_props = ds:readSetting("doc_props")
+    if type(ds.close) == "function" then pcall(ds.close, ds) end
     if #items == 0 then return items end
-    local props = FileManagerBookInfo.extendProps(ds:readSetting("doc_props"), doc_path)
+    local props = FileManagerBookInfo.extendProps(doc_props, doc_path) or {}
     local title = props.display_title
     local authors = props.authors
     for _, it in ipairs(items) do
@@ -218,16 +240,24 @@ end
 -- (Re)constrói a forma derivada usada no sorteio ponderado. A ordenação por
 -- caminho torna a amostragem determinística/reproduzível (não muda a
 -- distribuição: o sorteio ponderado é correto em qualquer ordem).
+local function isFiniteNumber(n)
+    return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge
+end
+
 local function rebuildEntries()
-    entries = {}
-    total_count = 0
-    for path, e in pairs(index) do
-        if type(e) == "table" and e.count and e.count > 0 then
-            entries[#entries + 1] = { path = path, count = e.count }
-            total_count = total_count + e.count
+    local new_entries, new_total = {}, 0
+    if type(index) == "table" then
+        for path, e in pairs(index) do
+            if type(path) == "string" and type(e) == "table"
+                    and isFiniteNumber(e.count) and e.count > 0 then
+                new_entries[#new_entries + 1] = { path = path, count = e.count }
+                new_total = new_total + e.count
+            end
         end
     end
-    table.sort(entries, function(a, b) return a.path < b.path end)
+    table.sort(new_entries, function(a, b) return a.path < b.path end)
+    entries = new_entries
+    total_count = new_total
 end
 
 -- Carrega o índice do disco (uma vez). Versão incompatível => começa do zero.
@@ -238,11 +268,25 @@ local function loadIndex()
         -- Valida o formato persistido: um índice corrompido não pode quebrar a
         -- inicialização do plugin (loadIndex roda no init).
         local stored = index_store:readSetting("entries")
-        index = type(stored) == "table" and stored or {}
+        local clean = {}
+        if type(stored) == "table" then
+            for path, e in pairs(stored) do
+                if type(path) == "string" and type(e) == "table"
+                        and isFiniteNumber(e.count) and e.count > 0 then
+                    clean[path] = { mtime = e.mtime, count = e.count }
+                end
+            end
+        end
+        index = clean
     else
         index = {}
     end
-    rebuildEntries()
+    local ok = pcall(rebuildEntries)
+    if not ok then
+        index = {}
+        entries = {}
+        total_count = 0
+    end
 end
 
 local function saveIndex()
@@ -266,6 +310,7 @@ end
 -- Retorna true se ainda há diretórios a visitar.
 local function scanStep()
     local processed = 0
+    local symlinkattributes = lfs.symlinkattributes or lfs.attributes
     while #scan_stack > 0 and processed < SCAN_DIRS_PER_TICK do
         local dir = table.remove(scan_stack)
         processed = processed + 1
@@ -274,7 +319,9 @@ local function scanStep()
             for name in iter, dir_obj do
                 if name ~= "." and name ~= ".." then
                     local path = dir .. "/" .. name
-                    local mode = lfs.attributes(path, "mode")
+                    -- symlinkattributes não segue links: um link para um
+                    -- diretório/loop não entra na varredura nem escapa das raízes.
+                    local mode = symlinkattributes(path, "mode")
                     if mode == "directory" then
                         scan_stack[#scan_stack + 1] = path
                     elseif mode == "file" and name:match("^metadata%..+%.lua$") then
@@ -303,17 +350,48 @@ local function finishScan()
     logger.dbg("Destaque aleatório: índice com", #entries, "livros,", total_count, "destaques")
 end
 
+local startScan
+
+local function resetScanState()
+    scan_stack, scan_seen = nil, nil
+    scan_active = false
+    scanned_once = true
+end
+
 local function scanTick()
-    if scanStep() then
+    local ok, more = pcall(scanStep)
+    if not ok then
+        logger.warn("Destaque aleatório: erro na varredura do índice:", more)
+        resetScanState()
+        pcall(rebuildEntries)
+        if scan_pending_rescan then
+            scan_pending_rescan = false
+            startScan(true)
+        end
+        return
+    end
+    if more then
         UIManager:scheduleIn(SCAN_INTERVAL, scanTick)
-    else
-        finishScan()
+        return
+    end
+    local ok_finish, err_finish = pcall(finishScan)
+    if not ok_finish then
+        logger.warn("Destaque aleatório: erro ao finalizar a varredura:", err_finish)
+        resetScanState()
+        pcall(rebuildEntries)
+    end
+    if scan_pending_rescan then
+        scan_pending_rescan = false
+        startScan(true)
     end
 end
 
 -- Inicia a varredura incremental (no máximo uma por sessão, salvo `force`).
-local function startScan(force)
-    if scan_active then return end
+startScan = function(force)
+    if scan_active then
+        if force then scan_pending_rescan = true end
+        return
+    end
     if scanned_once and not force then return end
     local roots = scanRoots()
     if #roots == 0 then return end
@@ -380,11 +458,25 @@ local function pickRandomItem()
     return pickFromIndex() or pickFromHistory()
 end
 
+-- Normaliza autores que algumas fontes devolvem como tabela.
+local function normalizeAuthors(authors)
+    if type(authors) == "table" then
+        local parts = {}
+        for _, a in ipairs(authors) do
+            if type(a) == "string" and a ~= "" then parts[#parts + 1] = a end
+        end
+        return table.concat(parts, ", ")
+    end
+    if type(authors) == "string" then return authors end
+    return authors ~= nil and tostring(authors) or ""
+end
+
 -- Atribuição exibida abaixo da citação, no padrão "Título - Autor" ("" se faltarem ambos).
 local function attributionText(item)
     local parts = {}
-    if item.title and item.title ~= "" then parts[#parts + 1] = item.title end
-    if item.authors and item.authors ~= "" then parts[#parts + 1] = item.authors end
+    if item.title and item.title ~= "" then parts[#parts + 1] = tostring(item.title) end
+    local authors = normalizeAuthors(item.authors)
+    if authors ~= "" then parts[#parts + 1] = authors end
     return table.concat(parts, " - ")
 end
 
@@ -398,9 +490,10 @@ local function formatFull(item)
         lines[#lines + 1] = ""
         lines[#lines + 1] = T(_("Nota: %1"), item.note)
     end
-    if item.authors and item.authors ~= "" then
+    local authors = normalizeAuthors(item.authors)
+    if authors ~= "" then
         lines[#lines + 1] = ""
-        lines[#lines + 1] = "— " .. item.authors
+        lines[#lines + 1] = "— " .. authors
     end
     return table.concat(lines, "\n")
 end

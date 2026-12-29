@@ -65,6 +65,39 @@ msgstr "ISBN:"
 msgid "Palavras-chave"
 msgstr "Kata kunci"
 
+msgid "Biografia, Autobiografia, Memórias"
+msgstr "Biografi, Autobiografi, Memoar"
+
+msgid "Negócios, Finanças, Economia"
+msgstr "Bisnis, Keuangan, Ekonomi"
+
+msgid "Policial, Suspense, Terror"
+msgstr "Kriminal, Suspense, Horor"
+
+msgid "Ficção, Romance, Literatura"
+msgstr "Fiksi, Romansa, Sastra"
+
+msgid "História, Geopolítica, Política"
+msgstr "Sejarah, Geopolitik, Politik"
+
+msgid "Filosofia, Sociologia, Ciências Humanas"
+msgstr "Filsafat, Sosiologi, Ilmu Humaniora"
+
+msgid "Psicologia, Saúde Mental, Comportamento"
+msgstr "Psikologi, Kesehatan Mental, Perilaku"
+
+msgid "Religião, Espiritualidade, Fé"
+msgstr "Agama, Spiritualitas, Iman"
+
+msgid "Ciências, Tecnologia, Computação"
+msgstr "Sains, Teknologi, Komputasi"
+
+msgid "Fantasia, Ficção Científica, Sci-Fi"
+msgstr "Fantasi, Fiksi Ilmiah, Sci-Fi"
+
+msgid "Autoajuda, Desenvolvimento Pessoal, Motivação"
+msgstr "Pengembangan Diri, Motivasi, Kemandirian"
+
 msgid "Idioma"
 msgstr "Bahasa"
 

@@ -19,16 +19,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LANGS = ["pt", "en", "es", "de", "fr", "id", "it", "ms", "nl", "no",
          "sv", "sw", "af", "sq", "ca", "da", "fil", "fi", "gl", "is", "lb"]
 
-LANG_NAMES = {
-    "pt": "Português", "en": "English", "es": "Español", "de": "Deutsch",
-    "fr": "Français", "id": "Bahasa Indonesia", "it": "Italiano",
-    "ms": "Bahasa Melayu", "nl": "Nederlands", "no": "Norsk",
-    "sv": "Svenska", "sw": "Kiswahili", "af": "Afrikaans", "sq": "Shqip",
-    "ca": "Català", "da": "Dansk", "fil": "Filipino", "fi": "Suomi",
-    "gl": "Galego", "is": "Íslenska", "lb": "Lëtzebuergesch",
-}
-
-
 def po_escape(s):
     return (s.replace("\\", "\\\\").replace('"', '\\"')
              .replace("\n", "\\n").replace("\t", "\\t"))
@@ -43,7 +33,7 @@ def msgstr(lang, key):
     return text
 
 
-def build_po(domain, keys, lang):
+def build_po(keys, lang):
     lines = [
         'msgid ""',
         'msgstr ""',
@@ -77,7 +67,11 @@ def main():
     for keys in tr.DOMAIN_KEYS.values():
         covered.update(keys)
     if covered != all_keys:
-        raise SystemExit("chaves sem domínio: %s" % sorted(all_keys - covered))
+        missing = sorted(all_keys - covered)
+        extra = sorted(covered - all_keys)
+        raise SystemExit(
+            "chaves sem domínio: %s; chaves com domínio inexistente: %s"
+            % (missing, extra))
     for lang in LANGS:
         if lang == "pt":
             continue
@@ -113,11 +107,11 @@ def main():
             po_path = os.path.join(out_dir, "fineko.po")
             mo_path = os.path.join(out_dir, "fineko.mo")
             with open(po_path, "w", encoding="utf-8") as fh:
-                fh.write(build_po(plugin, all_keys, lang))
+                fh.write(build_po(all_keys, lang))
             subprocess.run(["msgfmt", "-o", mo_path, po_path], check=True)
             total += 1
-    print("OK: %d .po/.mo gerados (%d plugins x %d idiomas)"
-          % (total, len(tr.DOMAIN_KEYS), len(LANGS)))
+    print("OK: %d pares .po/.mo gerados (%d arquivos; %d plugins x %d idiomas)"
+          % (total, total * 2, len(tr.DOMAIN_KEYS), len(LANGS)))
 
 
 if __name__ == "__main__":

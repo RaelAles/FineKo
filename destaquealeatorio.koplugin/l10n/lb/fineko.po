@@ -65,6 +65,39 @@ msgstr "ISBN:"
 msgid "Palavras-chave"
 msgstr "Stéchwierder"
 
+msgid "Biografia, Autobiografia, Memórias"
+msgstr "Biografie, Autobiografie, Erënnerungen"
+
+msgid "Negócios, Finanças, Economia"
+msgstr "Geschäft, Finanzen, Wirtschaft"
+
+msgid "Policial, Suspense, Terror"
+msgstr "Kriminal, Spannung, Horror"
+
+msgid "Ficção, Romance, Literatura"
+msgstr "Fiktioun, Roman, Literatur"
+
+msgid "História, Geopolítica, Política"
+msgstr "Geschicht, Geopolitik, Politik"
+
+msgid "Filosofia, Sociologia, Ciências Humanas"
+msgstr "Philosophie, Soziologie, Geeschteswëssenschaften"
+
+msgid "Psicologia, Saúde Mental, Comportamento"
+msgstr "Psychologie, Psychesch Gesondheet, Verhalen"
+
+msgid "Religião, Espiritualidade, Fé"
+msgstr "Relioun, Spiritualitéit, Glawen"
+
+msgid "Ciências, Tecnologia, Computação"
+msgstr "Wëssenschaft, Technologie, Informatik"
+
+msgid "Fantasia, Ficção Científica, Sci-Fi"
+msgstr "Fantasy, Science-Fiction, Sci-Fi"
+
+msgid "Autoajuda, Desenvolvimento Pessoal, Motivação"
+msgstr "Selbsthëllef, Perséinlech Entwécklung, Motivatioun"
+
 msgid "Idioma"
 msgstr "Sprooch"
 

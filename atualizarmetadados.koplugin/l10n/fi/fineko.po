@@ -65,6 +65,39 @@ msgstr "ISBN:"
 msgid "Palavras-chave"
 msgstr "Avainsanat"
 
+msgid "Biografia, Autobiografia, Memórias"
+msgstr "Elämäkerta, Omaelämäkerta, Muistelmat"
+
+msgid "Negócios, Finanças, Economia"
+msgstr "Liiketoiminta, Talous, Taloustiede"
+
+msgid "Policial, Suspense, Terror"
+msgstr "Rikos, Jännitys, Kauhu"
+
+msgid "Ficção, Romance, Literatura"
+msgstr "Kaunokirjallisuus, Romaani, Kirjallisuus"
+
+msgid "História, Geopolítica, Política"
+msgstr "Historia, Geopolitiikka, Politiikka"
+
+msgid "Filosofia, Sociologia, Ciências Humanas"
+msgstr "Filosofia, Sosiologia, Humanistiset tieteet"
+
+msgid "Psicologia, Saúde Mental, Comportamento"
+msgstr "Psykologia, Mielenterveys, Käyttäytyminen"
+
+msgid "Religião, Espiritualidade, Fé"
+msgstr "Uskonto, Hengellisyys, Usko"
+
+msgid "Ciências, Tecnologia, Computação"
+msgstr "Tiede, Teknologia, Tietojenkäsittelytiede"
+
+msgid "Fantasia, Ficção Científica, Sci-Fi"
+msgstr "Fantasia, Tieteisfiktio, Sci-Fi"
+
+msgid "Autoajuda, Desenvolvimento Pessoal, Motivação"
+msgstr "Omahoito, Henkilökohtainen kehitys, Motivaatio"
+
 msgid "Idioma"
 msgstr "Kieli"
 

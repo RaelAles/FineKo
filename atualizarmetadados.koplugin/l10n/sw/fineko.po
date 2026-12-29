@@ -65,6 +65,39 @@ msgstr "ISBN:"
 msgid "Palavras-chave"
 msgstr "Maneno muhimu"
 
+msgid "Biografia, Autobiografia, Memórias"
+msgstr "Wasifu, Wasifu Binafsi, Kumbukumbu"
+
+msgid "Negócios, Finanças, Economia"
+msgstr "Biashara, Fedha, Uchumi"
+
+msgid "Policial, Suspense, Terror"
+msgstr "Uhalifu, Msisimko, Hofu"
+
+msgid "Ficção, Romance, Literatura"
+msgstr "Fasihi, Mapenzi, Hadithi"
+
+msgid "História, Geopolítica, Política"
+msgstr "Historia, Siasa za Kijiografia, Siasa"
+
+msgid "Filosofia, Sociologia, Ciências Humanas"
+msgstr "Falsafa, Sosholojia, Sayansi ya Jamii"
+
+msgid "Psicologia, Saúde Mental, Comportamento"
+msgstr "Saikolojia, Afya ya Akili, Tabia"
+
+msgid "Religião, Espiritualidade, Fé"
+msgstr "Dini, Roho, Imani"
+
+msgid "Ciências, Tecnologia, Computação"
+msgstr "Sayansi, Teknolojia, Kompyuta"
+
+msgid "Fantasia, Ficção Científica, Sci-Fi"
+msgstr "Fantasia, Sayansi ya Kubuni, Sci-Fi"
+
+msgid "Autoajuda, Desenvolvimento Pessoal, Motivação"
+msgstr "Kujisaidia, Maendeleo Binafsi, Motisha"
+
 msgid "Idioma"
 msgstr "Lugha"
 
