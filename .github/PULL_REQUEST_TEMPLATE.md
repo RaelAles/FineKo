@@ -8,7 +8,6 @@
 
 ## Checklist
 
-- [ ] Lua syntax validated (luajit)
-- [ ] i18n catalogs regenerated (`python3 i18n/build.py`), if applicable
+- [ ] Tests pass.
 - [ ] Documentation was updated, if needed.
 - [ ] The change is focused on a single subject.
